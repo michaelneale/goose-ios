@@ -115,6 +115,7 @@ struct MessageMetadata: Codable {
 // MARK: - Message Content
 enum MessageContent: Codable {
     case text(TextContent)
+    case image(ImageContent)
     case toolRequest(ToolRequestContent)
     case toolResponse(ToolResponseContent)
     case toolConfirmationRequest(ToolConfirmationRequestContent)
@@ -134,6 +135,8 @@ enum MessageContent: Codable {
         switch type {
         case "text":
             self = .text(try TextContent(from: decoder))
+        case "image":
+            self = .image(try ImageContent(from: decoder))
         case "toolRequest":
             self = .toolRequest(try ToolRequestContent(from: decoder))
         case "toolResponse":
@@ -157,6 +160,8 @@ enum MessageContent: Codable {
         switch self {
         case .text(let content):
             try content.encode(to: encoder)
+        case .image(let content):
+            try content.encode(to: encoder)
         case .toolRequest(let content):
             try content.encode(to: encoder)
         case .toolResponse(let content):
@@ -178,6 +183,18 @@ enum MessageContent: Codable {
 struct TextContent: Codable {
     let type = "text"
     let text: String
+}
+
+struct ImageContent: Codable {
+    let type = "image"
+    let data: String        // Pure base64 string (no data URL prefix)
+    let mimeType: String    // e.g., "image/jpeg", "image/png"
+    
+    enum CodingKeys: String, CodingKey {
+        case type
+        case data
+        case mimeType
+    }
 }
 
 struct ThinkingContent: Codable {

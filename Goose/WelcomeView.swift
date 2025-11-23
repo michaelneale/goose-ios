@@ -3,6 +3,7 @@ import SwiftUI
 struct WelcomeView: View {
     @Binding var showingSidebar: Bool
     @State private var inputText = ""
+    @State private var selectedImages: [UIImage] = []
     @FocusState private var isInputFocused: Bool
     @Environment(\.colorScheme) var colorScheme
     var onStartChat: (String) -> Void
@@ -151,6 +152,7 @@ struct WelcomeView: View {
                         onSubmit: {
                             handleSubmit()
                         },
+                        selectedImages: $selectedImages,
                         showTrialBanner: apiService.isTrialMode && showTrialModeCard,
                         onTrialBannerTap: {
                             showTrialInstructions = true

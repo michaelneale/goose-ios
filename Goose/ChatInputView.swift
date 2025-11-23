@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import PhotosUI
 
 struct ChatInputView: View {
     @Binding var text: String
@@ -21,12 +22,19 @@ struct ChatInputView: View {
     var onSubmit: () -> Void
     var onStop: (() -> Void)? = nil
     
+    // Image support
+    @Binding var selectedImages: [UIImage]
+    var onRemoveImage: ((Int) -> Void)? = nil
+    
     // Trial mode banner
     var showTrialBanner: Bool = false
     var onTrialBannerTap: (() -> Void)? = nil
     
     // Track input field height
     @State private var inputHeight: CGFloat = 80
+    
+    // PhotosPicker state
+    @State private var photoPickerItem: PhotosPickerItem? = nil
     
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -165,6 +173,36 @@ struct ChatInputView: View {
             VStack(spacing: 0) {
 
                 VStack(alignment: .leading, spacing: 12) {
+                    // Image preview row (if images are selected)
+                    if !selectedImages.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(Array(selectedImages.enumerated()), id: \.offset) { index, image in
+                                    ZStack(alignment: .topTrailing) {
+                                        Image(uiImage: image)
+                                            .resizable()
+                                            .scaledToFill()
+                                            .frame(width: 60, height: 60)
+                                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                                        
+                                        // Remove button
+                                        Button(action: {
+                                            onRemoveImage?(index)
+                                        }) {
+                                            Image(systemName: "xmark.circle.fill")
+                                                .font(.system(size: 20))
+                                                .foregroundColor(.white)
+                                                .background(Circle().fill(Color.black.opacity(0.6)))
+                                        }
+                                        .offset(x: 6, y: -6)
+                                    }
+                                }
+                            }
+                            .padding(.horizontal, 2)
+                        }
+                        .frame(height: 68)
+                    }
+                    
                     // Text field on top
                     TextField(placeholder, text: $text, axis: .vertical)
                         .font(.system(size: 16))
@@ -178,11 +216,9 @@ struct ChatInputView: View {
                     
                     // Buttons row at bottom
                     HStack(spacing: 10) {
-                        // Plus button (optional)
+                        // Photo picker button (optional)
                         if showPlusButton {
-                            Button(action: {
-                                print("File attachment tapped")
-                            }) {
+                            PhotosPicker(selection: $photoPickerItem, matching: .images) {
                                 Image(systemName: "plus")
                                     .font(.system(size: 14, weight: .medium))
                                     .foregroundColor(.primary)
@@ -194,6 +230,18 @@ struct ChatInputView: View {
                                     )
                             }
                             .buttonStyle(.plain)
+                            .onChange(of: photoPickerItem) { newItem in
+                                Task {
+                                    if let newItem = newItem,
+                                       let data = try? await newItem.loadTransferable(type: Data.self),
+                                       let image = UIImage(data: data) {
+                                        await MainActor.run {
+                                            selectedImages.append(image)
+                                            photoPickerItem = nil
+                                        }
+                                    }
+                                }
+                            }
                         }
                         
                         Spacer()
@@ -268,7 +316,7 @@ struct ChatInputView: View {
                             Button(action: {
                                 if isLoading, let stopHandler = onStop {
                                     stopHandler()
-                                } else if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                } else if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !selectedImages.isEmpty {
                                     onSubmit()
                                 }
                             }) {
@@ -280,14 +328,14 @@ struct ChatInputView: View {
                                     .frame(width: 32, height: 32)
                                     .background(
                                         isLoading ? Color.red :
-                                        (text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty 
+                                        (text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && selectedImages.isEmpty
                                             ? Color.gray.opacity(0.3)
                                             : (colorScheme == .dark ? Color.white : Color.black))
                                     )
                                     .cornerRadius(16)
                             }
                             .buttonStyle(.plain)
-                            .disabled(!isLoading && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            .disabled(!isLoading && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && selectedImages.isEmpty)
                         }
                     }
                 }
@@ -330,6 +378,7 @@ struct ChatInputView: View {
 #Preview {
     struct PreviewWrapper: View {
         @State private var text = ""
+        @State private var selectedImages: [UIImage] = []
         @FocusState private var isFocused: Bool
         
         var body: some View {
@@ -340,8 +389,13 @@ struct ChatInputView: View {
                 ChatInputView(
                     text: $text,
                     isFocused: $isFocused,
+                    showPlusButton: true,
                     onSubmit: {
-                        print("Submit tapped")
+                        print("Submit tapped with \(selectedImages.count) images")
+                    },
+                    selectedImages: $selectedImages,
+                    onRemoveImage: { index in
+                        selectedImages.remove(at: index)
                     },
                     showTrialBanner: true,
                     onTrialBannerTap: {
