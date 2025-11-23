@@ -204,6 +204,9 @@ struct MessageContentView: View {
             MarkdownText(text: textContent.text)
                 .textSelection(.enabled)
             
+        case .image(let imageContent):
+            ImageContentView(imageContent: imageContent)
+            
         case .toolRequest(let toolContent):
             ToolRequestView(toolContent: toolContent)
             
@@ -285,6 +288,123 @@ struct ThinkingContentView: View {
                     .padding(.vertical, 4)
                     .background(Color(.systemGray6).opacity(0.5))
                     .cornerRadius(8)
+            }
+        }
+    }
+}
+
+/// View for displaying image content from messages
+struct ImageContentView: View {
+    let imageContent: ImageContent
+    @State private var image: UIImage?
+    @State private var isLoading = true
+    @State private var showFullScreen = false
+    
+    var body: some View {
+        Group {
+            if let image = image {
+                Button(action: { showFullScreen = true }) {
+                    Image(uiImage: image)
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .frame(maxWidth: 300)
+                        .cornerRadius(8)
+                        .shadow(color: .black.opacity(0.1), radius: 4, x: 0, y: 2)
+                }
+                .buttonStyle(.plain)
+                .sheet(isPresented: $showFullScreen) {
+                    FullScreenImageView(image: image)
+                }
+            } else if isLoading {
+                ProgressView()
+                    .frame(width: 200, height: 200)
+                    .background(Color(.systemGray6))
+                    .cornerRadius(8)
+            } else {
+                HStack(spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle")
+                        .foregroundColor(.orange)
+                    Text("Failed to load image")
+                        .font(.system(size: 14))
+                        .foregroundColor(.secondary)
+                }
+                .padding()
+                .background(Color(.systemGray6))
+                .cornerRadius(8)
+            }
+        }
+        .onAppear {
+            loadImage()
+        }
+    }
+    
+    private func loadImage() {
+        // Decode pure base64 string to image data
+        guard let data = Data(base64Encoded: imageContent.data) else {
+            print("❌ Failed to decode base64 image data")
+            isLoading = false
+            return
+        }
+        
+        guard let uiImage = UIImage(data: data) else {
+            print("❌ Failed to create UIImage from data")
+            isLoading = false
+            return
+        }
+        
+        image = uiImage
+        isLoading = false
+    }
+}
+
+/// Full screen image viewer
+struct FullScreenImageView: View {
+    let image: UIImage
+    @Environment(\.dismiss) var dismiss
+    @State private var scale: CGFloat = 1.0
+    @State private var lastScale: CGFloat = 1.0
+    
+    var body: some View {
+        NavigationView {
+            ZStack {
+                Color.black.ignoresSafeArea()
+                
+                Image(uiImage: image)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .scaleEffect(scale)
+                    .gesture(
+                        MagnificationGesture()
+                            .onChanged { value in
+                                scale = lastScale * value
+                            }
+                            .onEnded { _ in
+                                lastScale = scale
+                                // Reset if zoomed out too much
+                                if scale < 1.0 {
+                                    withAnimation {
+                                        scale = 1.0
+                                        lastScale = 1.0
+                                    }
+                                }
+                            }
+                    )
+                    .onTapGesture(count: 2) {
+                        // Double tap to reset zoom
+                        withAnimation {
+                            scale = 1.0
+                            lastScale = 1.0
+                        }
+                    }
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Done") {
+                        dismiss()
+                    }
+                    .foregroundColor(.white)
+                }
             }
         }
     }

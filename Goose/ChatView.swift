@@ -6,6 +6,7 @@ struct ChatView: View {
     @StateObject private var apiService = GooseAPIService.shared
     @State private var messages: [Message] = []
     @State private var inputText = ""
+    @State private var selectedImages: [UIImage] = []
     @State private var isLoading = false
     @State private var currentStreamTask: URLSessionDataTask?
     @State private var showingErrorDetails = false
@@ -271,6 +272,10 @@ struct ChatView: View {
                     },
                     onStop: {
                         stopStreaming()
+                    },
+                    selectedImages: $selectedImages,
+                    onRemoveImage: { index in
+                        selectedImages.remove(at: index)
                     }
                 )
                 .padding(.bottom, 0)
@@ -438,16 +443,37 @@ struct ChatView: View {
 
     private func sendMessage() {
         let trimmedText = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedText.isEmpty && !isLoading else { return }
+        guard (!trimmedText.isEmpty || !selectedImages.isEmpty) && !isLoading else { return }
 
         // Stop voice input if active to prevent transcription after send
         if voiceManager.isListening {
             voiceManager.setMode(.normal)
         }
 
-        let userMessage = Message(role: .user, text: trimmedText)
+        // Build message content with text and images
+        var contentItems: [MessageContent] = []
+        
+        // Add text if present
+        if !trimmedText.isEmpty {
+            contentItems.append(.text(TextContent(text: trimmedText)))
+        }
+        
+        // Add images if present
+        for image in selectedImages {
+            if let base64Data = ImageUtils.imageToBase64(image) {
+                let mimeType = ImageUtils.mimeType(from: image)
+                let imageContent = ImageContent(data: base64Data, mimeType: mimeType)
+                contentItems.append(.image(imageContent))
+            }
+        }
+        
+        // Create message with all content
+        let userMessage = Message(role: .user, content: contentItems, created: Int64(Date().timeIntervalSince1970 * 1000))
         messages.append(userMessage)
+        
+        // Clear input and images
         inputText = ""
+        selectedImages.removeAll()
         isLoading = true
 
         // Re-enable auto-scroll when user sends a new message
@@ -911,6 +937,7 @@ struct ChatView: View {
             let contentStr = msg.content.map { c in
                 switch c {
                 case .text(let tc): return "t:\(tc.text)"
+                case .image(let ic): return "img:\(ic.mimeType)"
                 case .toolRequest(let tr): return "treq:\(tr.id)"
                 case .toolResponse(let tr): return "tres:\(tr.id):\(tr.toolResult.status)"
                 case .summarizationRequested: return "sum"
