@@ -7,6 +7,23 @@
 
 import SwiftUI
 
+// MARK: - Sidebar Glass Modifier
+
+/// Applies Liquid Glass effect on iOS 26+ for the sidebar
+private struct SidebarGlassModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content
+                .background(.clear)
+                .glassEffect(.regular, in: .rect(cornerRadius: 0))
+        } else {
+            // Fallback for iOS 17-25
+            content
+                .background(Color(.systemBackground))
+        }
+    }
+}
+
 // MARK: - Sidebar View
 struct SidebarView: View {
     @Binding var isShowing: Bool
@@ -457,7 +474,7 @@ struct SidebarView: View {
                     .background(Color(.systemBackground))
                 }
                 .frame(width: sidebarWidth)
-                .background(Color(.systemBackground))
+                .modifier(SidebarGlassModifier())
                 .offset(x: isShowing ? 0 : -sidebarWidth)
                 .animation(.easeInOut(duration: 0.3), value: isShowing)
 
