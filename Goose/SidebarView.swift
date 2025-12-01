@@ -250,7 +250,7 @@ struct SidebarView: View {
                                             .foregroundColor(.primary)
                                         
                                         HStack(spacing: 8) {
-                                            Text("Agents")
+                                            Text("Connected Agents")
                                                 .font(.system(size: 15, weight: .medium))
                                                 .foregroundColor(.primary)
                                             
@@ -338,10 +338,6 @@ struct SidebarView: View {
                                     }
                                 }
                             }
-                            
-                            // Large spacer below agent section (no divider)
-                            Color.clear
-                                .frame(height: 120)
                             
                             // Favorites section
                             if !cachedFavoriteSessions.isEmpty {
